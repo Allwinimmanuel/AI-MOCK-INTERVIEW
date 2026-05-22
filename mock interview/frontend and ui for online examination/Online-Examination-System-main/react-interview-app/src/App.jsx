@@ -17,7 +17,7 @@ import CandidateExamDetail from './pages/CandidateExamDetail';
 const AdminRoute = ({ children }) => {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role !== 'interviewer') return <Navigate to="/candidate/verify" replace />;
+  if (user.role !== 'interviewer') return <Navigate to="/candidate/home" replace />;
   return children;
 };
 

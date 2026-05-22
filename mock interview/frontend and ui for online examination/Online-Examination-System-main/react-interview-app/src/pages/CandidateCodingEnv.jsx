@@ -431,11 +431,11 @@ export default function CandidateCodingEnv() {
 
     // Add a toast notification for EVERY warning
     const newToastId = ++toastIdRef.current;
-    const toastType = currentWarnings >= 4 ? 'error' : 'warning';
+    const toastType = currentWarnings >= 3 ? 'error' : 'warning';
     setToasts(prev => [...prev, {
       id: newToastId,
       type: toastType,
-      title: currentWarnings >= 4 ? 'Assessment Terminated' : `⚠ Warning ${currentWarnings}/3`,
+      title: currentWarnings >= 3 ? 'Assessment Terminated' : `⚠ Warning ${currentWarnings}/3`,
       message: reason,
       timestamp: Date.now(),
     }]);
@@ -444,7 +444,7 @@ export default function CandidateCodingEnv() {
       setToasts(prev => prev.filter(t => t.id !== newToastId));
     }, 5000);
 
-    if (currentWarnings < 4) {
+    if (currentWarnings < 3) {
       setLatestWarning(reason);
       // No blocking modal — toasts only
     } else {
@@ -738,35 +738,82 @@ export default function CandidateCodingEnv() {
       }
   
       // Aggregation logic
-      const questionsData = [];
-      let combinedScore = 0;
-      let combinedMaxScore = 0;
-      
-      // Auto-inject current active question if not saved yet
-      const currentAnsState = codingAnswers[currentIdx];
-      
-      for (let i = 0; i < codingQs.length; i++) {
-          const qData = (i === currentIdx && !currentAnsState?.metrics) ? { code, language } : (codingAnswers[i] || {});
-          const qMetrics = qData.metrics || { passPercentage: 0, passedCount: 0, totalTestcases: 0, runtime: '0ms', verdict: 'Not Attempted' };
+    const questionsData = [];
+    let combinedScore = 0;
+    let combinedMaxScore = 0;
+    
+    // Evaluate any unsaved code before final submission
+    for (let i = 0; i < codingQs.length; i++) {
+        let qData = (i === currentIdx && (!codingAnswers[currentIdx] || !codingAnswers[currentIdx].metrics)) 
+          ? { code, language } 
+          : (codingAnswers[i] || {});
           
-          combinedScore += qMetrics.passPercentage;
-          combinedMaxScore += 100;
-          
-          questionsData.push({
-             questionId: codingQs[i].id,
-             title: codingQs[i].title,
-             code: qData.code || '',
-             language: qData.language || 'javascript',
-             verdict: qMetrics.verdict,
-             passedCount: qMetrics.passedCount,
-             totalTestcases: qMetrics.totalTestcases,
-             passPercentage: qMetrics.passPercentage,
-             runtime: qMetrics.runtime,
-             results: qData.output || []
-          });
-      }
-      
-      const finalScore = combinedMaxScore > 0 ? Math.round((combinedScore / combinedMaxScore) * 100) : 0;
+        const visLen = codingQs[i]?.visibleTestcases?.length || 0;
+        const hidLen = codingQs[i]?.hiddenTestcases?.length || 0;
+        const actualTotal = visLen + hidLen;
+        
+        let qMetrics = qData.metrics;
+
+        // Auto-evaluate if they wrote code but forgot to save
+        if (!qMetrics && qData.code && qData.code.trim() !== '') {
+            const allTcs = [...(codingQs[i]?.visibleTestcases || []), ...(codingQs[i]?.hiddenTestcases || [])];
+            let pCount = 0;
+            let fCount = 0;
+            let tRt = 0;
+            let fErr = null;
+            
+            for (let t = 0; t < allTcs.length; t++) {
+                try {
+                    const t0 = Date.now();
+                    const evalData = await runSingle(qData.code, qData.language, allTcs[t].input);
+                    tRt += (Date.now() - t0);
+                    const res = classifyResult(evalData);
+                    if (res.type === 'OK' && res.output === allTcs[t].expected.trim()) {
+                        pCount++;
+                    } else {
+                        fCount++;
+                        if (!fErr) fErr = res.type === 'OK' ? 'Wrong Answer' : res.type;
+                    }
+                } catch (e) {
+                    fCount++;
+                    if (!fErr) fErr = 'NetworkError';
+                }
+            }
+            
+            const pct = actualTotal > 0 ? Math.round((pCount / actualTotal) * 100) : 0;
+            let vdict = (pCount === actualTotal) ? 'Accepted' : (fErr || 'Wrong Answer');
+            if (actualTotal === 0) vdict = 'No Testcases';
+            
+            qMetrics = {
+                passedCount: pCount,
+                totalTestcases: actualTotal,
+                passPercentage: pct,
+                runtime: actualTotal > 0 ? Math.round(tRt / actualTotal) + 'ms' : '0ms',
+                verdict: vdict
+            };
+            qData.metrics = qMetrics;
+        } else if (!qMetrics) {
+            qMetrics = { passPercentage: 0, passedCount: 0, totalTestcases: actualTotal, runtime: '0ms', verdict: 'Not Attempted' };
+        }
+        
+        combinedScore += qMetrics.passPercentage;
+        combinedMaxScore += 100;
+        
+        questionsData.push({
+           questionId: codingQs[i].id,
+           title: codingQs[i].title,
+           code: qData.code || '',
+           language: qData.language || 'javascript',
+           verdict: qMetrics.verdict,
+           passedCount: qMetrics.passedCount,
+           totalTestcases: qMetrics.totalTestcases || actualTotal,
+           passPercentage: qMetrics.passPercentage,
+           runtime: qMetrics.runtime,
+           results: qData.output || []
+        });
+    }
+    
+    const finalScore = combinedMaxScore > 0 ? Math.round((combinedScore / combinedMaxScore) * 100) : 0;
       const finalCutoff = Math.round(finalScore * 0.95);
   
       submitRound(candidateId, driveId, roundId, finalScore, finalCutoff, timeTaken, {
@@ -883,7 +930,7 @@ export default function CandidateCodingEnv() {
 
   // ── CAMERA PIP with face detection status ──────────────────────────────
   const CameraPIP = ['3', '4', '5'].includes(String(roundId)) && (
-    <div className={`fixed bottom-6 right-6 z-[9999] bg-black rounded-xl shadow-2xl overflow-hidden w-64 h-48 border-4 transition-colors duration-300 ${
+    <div className={`fixed bottom-6 left-6 z-[9999] bg-black rounded-xl shadow-2xl overflow-hidden w-64 h-48 border-4 transition-colors duration-300 ${
       faceDetected ? 'border-green-500/80 shadow-green-500/20' : 'border-red-500/80 shadow-red-500/40'
     }`}>
       <video
@@ -964,8 +1011,8 @@ export default function CandidateCodingEnv() {
       <div className="min-h-screen bg-[#0b1121] font-sans flex flex-col relative">
       {!isFullscreen && ['3', '4', '5'].includes(String(roundId)) && (
         <div className="fixed inset-0 z-[99999] bg-[#0b1121]/95 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
-          <AlertTriangle className="w-20 h-20 text-red-500 mb-6 animate-pulse" />
-          <h1 className="text-3xl font-black text-white mb-4">Fullscreen Required</h1>
+          <div className="bg-[#3b82f6]/20 p-6 rounded-full mb-6 animate-bounce"><Play className="w-12 h-12 text-[#3b82f6]" /></div>
+          <h1 className="text-3xl font-black text-white mb-4">Please Enter Fullscreen</h1>
           <p className="text-slate-300 max-w-lg mb-8">
             This is an AI-proctored technical interview round. You must remain in fullscreen mode at all times. Exiting fullscreen will trigger a violation warning.
           </p>
@@ -1061,8 +1108,9 @@ export default function CandidateCodingEnv() {
                 {/* Question text */}
                 <p className="text-white text-base font-medium leading-relaxed mb-6">{currentQ?.q}</p>
 
-                {/* Options */}
-                <div className="space-y-3">
+                                {/* Options (Hidden for Technical Rounds 3, 4, 5) */}
+                {!['3', '4', '5'].includes(String(roundId)) && (
+                  <div className="space-y-3">
                   {currentQ?.options?.map((opt, idx) => (
                     <button
                       key={idx}
@@ -1091,10 +1139,11 @@ export default function CandidateCodingEnv() {
                       }`}>
                         {String.fromCharCode(65 + idx)}
                       </span>
-                      <span className="flex-1">{opt}</span>
+                      <span className="flex-1">{opt}                      </span>
                     </button>
                   ))}
-                </div>
+                  </div>
+                )}
 
                 {/* ── Voice / Text Answer Input (Rounds 3-5) ── */}
                 {['3', '4', '5'].includes(String(roundId)) && (
