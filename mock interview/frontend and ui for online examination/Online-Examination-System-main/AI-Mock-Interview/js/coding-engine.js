@@ -16,7 +16,7 @@ const CodingEngine = (() => {
   let editorReady = false;
 
   // ── Compiler URL (your existing compiler) ──
-  const COMPILER_URL = 'http://localhost/Online-Compiler-main/Online-Compiler-main/compiler.php';
+  const COMPILER_URL = 'http://localhost:8080/Online-Compiler-main/Online-Compiler-main/compiler.php';
 
   // ── Language → Monaco language map ──
   const MONACO_LANG_MAP = {
@@ -303,7 +303,11 @@ int main() {
     const hasUserCode = currentCode && currentCode !== template.trim() && currentCode.length > 10 && currentCode !== '// Write your code here';
 
     if (hasUserCode) {
-      if (!confirm('You have existing code written.\nChanging the programming language will replace your current code with the selected language template.\n\nDo you want to continue?')) {
+      if (window.Security) window.Security.setAlertActive(true);
+      const conf = confirm('You have existing code written.\nChanging the programming language will replace your current code with the selected language template.\n\nDo you want to continue?');
+      if (window.Security) window.Security.setAlertActive(false);
+      
+      if (!conf) {
         // Revert dropdown to previous language
         const prev = answers[currentIndex]?.lang || 'javascript';
         langSel.value = prev;
@@ -320,77 +324,208 @@ int main() {
   };
 
   // ─────────────────────────────────────────
-  // COMPILER INTEGRATION — Call existing PHP compiler
+  // COMPILER INTEGRATION — Try Local PHP Compiler, fallback to Piston API
   // ─────────────────────────────────────────
-  async function _callCompiler(code, lang, input) {
-    const formData = new FormData();
-    formData.append('text', code);
-    formData.append('input', input || '');
-    // Map language names to what compiler.php expects
-    let phpLang = lang;
-    if (lang === 'python') phpLang = 'python3';
-    formData.append('language', phpLang);
+  async function _callCompiler(code, lang, input, questionTitle = null) {
+    let finalCode = code;
+    
+    // Inject HackerRank-style Driver Code
+    const DRIVERS = {
+      'Two Sum': {
+        python: `\n\nimport sys\nif __name__ == '__main__':\n    lines = sys.stdin.read().strip().split('\\n')\n    if len(lines) >= 2:\n        nums = [int(x) for x in lines[0].split()]\n        target = int(lines[1])\n        res = twoSum(nums, target)\n        if isinstance(res, list): print(" ".join(map(str, res)))\n        else: print(res)`,
+        javascript: `\n\nconst fs = require('fs');\ntry { const input = fs.readFileSync(0, 'utf-8').trim().split('\\n');\nif(input.length >= 2) {\n    const nums = input[0].split(' ').map(Number);\n    const target = Number(input[1]);\n    const res = twoSum(nums, target);\n    if(Array.isArray(res)) console.log(res.join(' '));\n    else console.log(res);\n} } catch(e){}`
+      },
+      'Reverse String': {
+        python: `\n\nimport sys\nif __name__ == '__main__':\n    s = sys.stdin.read().strip()\n    if s: print(reverseString(s))`,
+        javascript: `\n\nconst fs = require('fs');\ntry { const input = fs.readFileSync(0, 'utf-8').trim();\nif(input) console.log(reverseString(input)); } catch(e){}`
+      },
+      'Climbing Stairs': {
+        python: `\n\nimport sys\nif __name__ == '__main__':\n    s = sys.stdin.read().strip()\n    if s: print(climbStairs(int(s)))`,
+        javascript: `\n\nconst fs = require('fs');\ntry { const input = fs.readFileSync(0, 'utf-8').trim();\nif(input) console.log(climbStairs(Number(input))); } catch(e){}`
+      },
+      'Longest Increasing Subsequence': {
+        python: `\n\nimport sys\nif __name__ == '__main__':\n    s = sys.stdin.read().strip()\n    if s:\n        nums = [int(x) for x in s.split()]\n        print(lengthOfLIS(nums))`,
+        javascript: `\n\nconst fs = require('fs');\ntry { const input = fs.readFileSync(0, 'utf-8').trim();\nif(input) {\n    const nums = input.split(' ').map(Number);\n    console.log(lengthOfLIS(nums));\n} } catch(e){}`
+      }
+    };
 
-    const t0 = performance.now();
-    const res = await fetch(COMPILER_URL, { method: 'POST', body: formData });
-    const htmlText = await res.text();
-    const t1 = performance.now();
-    const runtime = ((t1 - t0) / 1000).toFixed(2) + 's';
-
-    // Parse compiler.php HTML response
-    const doc = new DOMParser().parseFromString(htmlText, 'text/html');
-    let rawText = (doc.body.textContent || '').trim();
-
-    let output = '', error = '', verdict = 'ok';
-
-    if (
-      rawText.includes('Compilation Error') ||
-      rawText.includes('compile error') ||
-      rawText.toLowerCase().includes('compilation failed')
-    ) {
-      error = rawText.replace(/Compilation Error[\s:]*/i, '').replace(/Interpreted & Run Successful/g, '').replace(/Compiled & Run Successful/g, '').trim();
-      verdict = 'compilation_error';
-    } else if (
-      rawText.includes('RunTime Error') ||
-      rawText.includes('Runtime Error') ||
-      rawText.includes('Exception in thread') ||
-      rawText.includes('Traceback')
-    ) {
-      error = rawText.replace(/RunTime Error[\s:]*/i, '').replace(/Interpreted & Run Successful/g, '').replace(/Compiled & Run Successful/g, '').trim();
-      verdict = 'runtime_error';
-    } else if (rawText.includes('Time Limit') || rawText.includes('TLE')) {
-      error = 'Time Limit Exceeded';
-      verdict = 'tle';
-    } else if (rawText.includes('Memory Limit') || rawText.includes('MLE')) {
-      error = 'Memory Limit Exceeded';
-      verdict = 'mle';
-    } else {
-      output = rawText
-        .replace(/Compiled & Run Successful[\s]*/g, '')
-        .replace(/Interpreted & Run Successful[\s]*/g, '')
-        .trim();
-      if (output === "Your code didn't print anything.") output = '';
+    if (questionTitle && DRIVERS[questionTitle] && DRIVERS[questionTitle][lang]) {
+      finalCode += DRIVERS[questionTitle][lang];
     }
 
-    return { output, error, verdict, runtime };
+    const t0 = performance.now();
+    
+    // Attempt 1: Local PHP Compiler
+    try {
+      const formData = new FormData();
+      formData.append('text', finalCode);
+      formData.append('input', input || '');
+      let phpLang = lang;
+      if (lang === 'python') phpLang = 'python3';
+      formData.append('language', phpLang);
+
+      let res = null;
+      try {
+        res = await fetch(COMPILER_URL, { method: 'POST', body: formData });
+      } catch(e) {}
+      
+      // Fallback 1: Try relative path assuming standard XAMPP deployment
+      if (!res || !res.ok) {
+        try { res = await fetch('../Online-Compiler-main/compiler.php', { method: 'POST', body: formData }); } catch(e) {}
+      }
+      // Fallback 2: Try nested relative path
+      if (!res || !res.ok) {
+        try { res = await fetch('../Online-Compiler-main/Online-Compiler-main/compiler.php', { method: 'POST', body: formData }); } catch(e) {}
+      }
+
+      if (res && res.ok) {
+        const htmlText = await res.text();
+        const t1 = performance.now();
+        const runtime = ((t1 - t0) / 1000).toFixed(2) + 's';
+
+        const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+        let rawText = (doc.body.textContent || '').trim();
+
+        let output = '', error = '', verdict = 'ok';
+
+        if (rawText.includes('Compilation Error') || rawText.includes('compile error') || rawText.toLowerCase().includes('compilation failed')) {
+          error = rawText.replace(/Compilation Error[\s:]*/i, '').replace(/Interpreted & Run Successful/g, '').replace(/Compiled & Run Successful/g, '').trim();
+          verdict = 'compilation_error';
+        } else if (rawText.includes('RunTime Error') || rawText.includes('Runtime Error') || rawText.includes('Exception in thread') || rawText.includes('Traceback')) {
+          error = rawText.replace(/RunTime Error[\s:]*/i, '').replace(/Interpreted & Run Successful/g, '').replace(/Compiled & Run Successful/g, '').trim();
+          verdict = 'runtime_error';
+        } else if (rawText.includes('Time Limit') || rawText.includes('TLE')) {
+          error = 'Time Limit Exceeded'; verdict = 'tle';
+        } else if (rawText.includes('Memory Limit') || rawText.includes('MLE')) {
+          error = 'Memory Limit Exceeded'; verdict = 'mle';
+        } else {
+          output = rawText.replace(/Compiled & Run Successful[\s]*/g, '').replace(/Interpreted & Run Successful[\s]*/g, '').trim();
+          if (output === "Your code didn't print anything.") output = '';
+        }
+        return { output, error, verdict, runtime };
+      }
+    } catch(e) {
+      console.warn("Local PHP compiler unreachable (CORS or offline). Falling back to Cloud Compiler API...");
+    }
+
+    // Attempt 2: Local JavaScript Evaluation (if language is javascript)
+    if (lang === 'javascript') {
+      try {
+        const t1 = performance.now();
+        const runtime = ((t1 - t0) / 1000).toFixed(2) + 's';
+        
+        let output = '';
+        
+        // Mock console.log
+        const originalConsoleLog = console.log;
+        console.log = (...args) => {
+          output += args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ') + '\n';
+        };
+        
+        try {
+          // Inject standard input as a mock variable if needed
+          const wrapperCode = `
+            const require = function(m) { 
+              if (m==='fs') return { readFileSync: () => \`${(input || '').replace(/\\/g, '\\\\').replace(/`/g, '\\`')}\` }; 
+              return {}; 
+            };
+            const sys = { stdin: \`${(input || '').replace(/\\/g, '\\\\').replace(/`/g, '\\`')}\` };
+            // Ensure any 'const fs' inside finalCode doesn't cause syntax error by wrapping it in a block
+            {
+              ${finalCode}
+            }
+          `;
+          
+          const fn = new Function(wrapperCode);
+          fn();
+          
+          console.log = originalConsoleLog;
+          return { output: output.trim(), error: '', verdict: 'ok', runtime };
+        } catch (execErr) {
+          console.log = originalConsoleLog;
+          return { output: output.trim(), error: execErr.toString(), verdict: 'runtime_error', runtime };
+        }
+      } catch (e) {
+         return { output: '', error: e.toString(), verdict: 'runtime_error', runtime: 'N/A' };
+      }
+    }
+    // Attempt 3: Piston Cloud Compiler API
+    try {
+      const pistonLangMap = {
+        'python': { language: 'python', version: '3.10.0' },
+        'c': { language: 'c', version: '10.2.0' },
+        'cpp': { language: 'c++', version: '10.2.0' },
+        'java': { language: 'java', version: '15.0.2' },
+        'php': { language: 'php', version: '8.2.3' },
+        'javascript': { language: 'javascript', version: '18.15.0' }
+      };
+      const pistonConfig = pistonLangMap[lang] || { language: lang, version: '*' };
+      
+      const payload = {
+        language: pistonConfig.language,
+        version: pistonConfig.version,
+        files: [{ content: finalCode }],
+        stdin: input || ''
+      };
+
+      const res = await fetch('https://emkc.org/api/v2/piston/execute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const t1 = performance.now();
+        const runtime = ((t1 - t0) / 1000).toFixed(2) + 's';
+        
+        if (data.run) {
+          if (data.run.code === 0 && !data.run.stderr) {
+            return { output: (data.run.stdout || '').trim(), error: '', verdict: 'ok', runtime };
+          } else {
+            return { output: (data.run.stdout || '').trim(), error: (data.run.stderr || data.run.output || '').trim(), verdict: 'runtime_error', runtime };
+          }
+        }
+      }
+    } catch(e) {
+      console.warn("Piston compiler API failed:", e);
+    }
+      console.warn("Wandbox compiler also unreachable.", e);
+    }
+
+    // If not Javascript and all compilers failed, return error
+    return {
+      output: '', 
+      error: `Connection Error: Could not reach the local PHP compiler at ${COMPILER_URL}, and Cloud Compiler fallback failed. Please ensure your XAMPP/WAMP server is running.`, 
+      verdict: 'network_error', 
+      runtime: 'N/A'
+    };
   }
 
   // ─────────────────────────────────────────
-  // EVALUATE TESTCASES (uses existing compiler)
+  // EVALUATE TESTCASES
   // ─────────────────────────────────────────
-  async function evaluateTestCases(code, lang, testsStr) {
+  async function evaluateTestCases(code, lang, testsStr, questionTitle = null) {
     if (!testsStr || !testsStr.trim()) return [];
     const lines = testsStr.split('\n').filter(l => l.includes('|'));
     const results = [];
 
     for (let i = 0; i < lines.length; i++) {
-      const pipeIdx = lines[i].lastIndexOf('|');
-      let testIn  = lines[i].substring(0, pipeIdx).replace(/\\n/g, '\n').trim();
-      let testOut = lines[i].substring(pipeIdx + 1).replace(/\\n/g, '\n').trim();
+      const [testIn, testOut] = lines[i].split('|').map(s => s.trim());
+      if (!testIn && !testOut) continue;
 
       try {
-        const r = await _callCompiler(code, lang, testIn);
-        const passed = !r.error && r.output === testOut;
+        const r = await _callCompiler(code, lang, testIn, questionTitle);
+        
+        let passed = false;
+        if (!r.error) {
+            // Normalize line endings and whitespace for fair comparison
+            const actualNorm = r.output.replace(/\r\n/g, '\n').trim();
+            const expectedNorm = testOut.replace(/\r\n/g, '\n').trim();
+            passed = (actualNorm === expectedNorm);
+            if (!passed) r.verdict = 'wrong_answer';
+        }
+        
         results.push({
           testNo: i + 1,
           passed,
@@ -405,7 +540,8 @@ int main() {
         results.push({
           testNo: i + 1, passed: false,
           input: testIn, expected: testOut,
-          error: 'Network Error: Cannot connect to PHP compiler at localhost.',
+          actual: '',
+          error: e.message || 'Compiler service temporarily unavailable. Please try again.',
           verdict: 'network_error', runtime: 'N/A'
         });
       }
@@ -433,7 +569,7 @@ int main() {
     try {
       if (q && q.visibleTests && q.visibleTests.trim().length > 0) {
         // Run against visible test cases
-        const results = await evaluateTestCases(code, lang, q.visibleTests);
+        const results = await evaluateTestCases(code, lang, q.visibleTests, q.title);
         let out = '';
         let passedCount = 0;
         results.forEach(r => {
@@ -448,10 +584,12 @@ int main() {
               const tag = r.verdict === 'compilation_error' ? '🔴 Compilation Error' :
                           r.verdict === 'runtime_error'     ? '🟠 Runtime Error'     :
                           r.verdict === 'tle'               ? '⏱ Time Limit Exceeded':
-                          r.verdict === 'mle'               ? '💾 Memory Limit'       : '❌ Error';
-              out += `   ${tag}: ${r.error.split('\n')[0]}\n`;
+                          r.verdict === 'network_error'     ? '🌐 Connection Error'  :
+                          '❌ Error';
+              out += `   ${tag}:\n   ${r.error.replace(/\n/g, '\n   ')}\n`;
             } else {
-              out += `   Got      : ${r.actual}\n`;
+              out += `   Actual   : ${r.actual}\n`;
+              out += `   Verdict  : Wrong Answer\n`;
             }
             out += '\n';
           }
@@ -462,7 +600,7 @@ int main() {
         outputEl.style.color  = passedCount === results.length ? 'var(--success-400)' : 'var(--warning-400)';
       } else {
         // No test cases — just run and show stdout
-        const r = await _callCompiler(code, lang, '');
+        const r = await _callCompiler(code, lang, '', q ? q.title : null);
         if (r.error) {
           const tag = r.verdict === 'compilation_error' ? '🔴 Compilation Error' :
                       r.verdict === 'runtime_error'     ? '🟠 Runtime Error'     :
@@ -565,7 +703,11 @@ int main() {
     if (!examActive) return;
 
     if (!isAuto) {
-      if (!confirm('Are you sure you want to submit your coding assessment?\n\nThis will evaluate all hidden test cases.')) return;
+      if (window.Security) window.Security.setAlertActive(true);
+      const conf = confirm('Are you sure you want to submit your coding assessment?\n\nThis will evaluate all hidden test cases.');
+      if (window.Security) window.Security.setAlertActive(false);
+      
+      if (!conf) return;
     }
 
     examActive = false;
@@ -598,7 +740,7 @@ int main() {
       const testsStr = q.hiddenTests && q.hiddenTests.trim() ? q.hiddenTests : q.visibleTests;
 
       if (code && code.trim().length > 5 && testsStr && testsStr.trim()) {
-        const results = await evaluateTestCases(code, qLang, testsStr);
+        const results = await evaluateTestCases(code, qLang, testsStr, q.title);
         qTotal  = results.length;
         qPassed = results.filter(r => r.passed).length;
         totalPassed += qPassed;

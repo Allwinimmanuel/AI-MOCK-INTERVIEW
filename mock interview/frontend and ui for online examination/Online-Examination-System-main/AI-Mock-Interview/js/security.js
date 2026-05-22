@@ -82,10 +82,6 @@ const Security = (() => {
     // Periodic Fullscreen Check
     _startFullscreenPeriodicCheck();
 
-    // Window blur & focus
-    window.addEventListener('blur', _handleWindowBlur);
-    window.addEventListener('focus', _handleWindowFocus);
-
     // Resize detection
     window.addEventListener('resize', _handleResize);
 
@@ -118,17 +114,11 @@ const Security = (() => {
     document.removeEventListener('webkitfullscreenchange', _handleFullscreenChange);
     document.removeEventListener('mozfullscreenchange', _handleFullscreenChange);
     document.removeEventListener('MSFullscreenChange', _handleFullscreenChange);
-    window.removeEventListener('blur', _handleWindowBlur);
-    window.removeEventListener('focus', _handleWindowFocus);
     window.removeEventListener('resize', _handleResize);
     window.removeEventListener('beforeprint', _handlePrintAttempt);
 
     clearTimeout(idleTimer);
     clearTimeout(idleWarningTimer);
-    if (blurTimeout) {
-      clearTimeout(blurTimeout);
-      blurTimeout = null;
-    }
     if (fullscreenCheckInterval) {
       clearInterval(fullscreenCheckInterval);
       fullscreenCheckInterval = null;
@@ -290,34 +280,7 @@ const Security = (() => {
     } catch(e) {}
   }
 
-  function _handleWindowBlur() {
-    if (_startupGrace || alertActive) return; // ignore focus changes during alerts
-    if (!isActive) return;
 
-    if (blurTimeout) clearTimeout(blurTimeout);
-
-    // 1.5 seconds grace period to allow browser native interactions (select menus, alerts, permission prompts, autocomplete)
-    blurTimeout = setTimeout(() => {
-      if (!isActive || _startupGrace || alertActive) return;
-      if (!document.hasFocus()) {
-        const violation = {
-          type: 'WINDOW_BLUR',
-          timestamp: new Date().toISOString(),
-          severity: 'critical',
-        };
-        violations.push(violation);
-        _triggerViolation(violation);
-        _handleSevereViolation('Window lost focus — possible screenshot tool or application switch detected.');
-      }
-    }, 1500);
-  }
-
-  function _handleWindowFocus() {
-    if (blurTimeout) {
-      clearTimeout(blurTimeout);
-      blurTimeout = null;
-    }
-  }
 
   let lastWidth = window.innerWidth;
   let lastHeight = window.innerHeight;
@@ -640,8 +603,18 @@ const Security = (() => {
     return isActive;
   }
 
+  function setAlertActive(val) {
+    if (val) {
+      alertActive = true;
+    } else {
+      // Add a 1000ms grace period after an alert/confirm closes
+      // to absorb delayed visibility/fullscreen events
+      setTimeout(() => { alertActive = false; }, 1000);
+    }
+  }
+
   const module = {
-    activate, deactivate, isActivated,
+    activate, deactivate, isActivated, setAlertActive,
     requestFullscreen, exitFullscreen,
     getViolations, getViolationCount, getTabSwitchCount, getSeverityCounts,
     triggerViolation: function(v) { _handleSevereViolation(v.type || 'External violation detected'); }

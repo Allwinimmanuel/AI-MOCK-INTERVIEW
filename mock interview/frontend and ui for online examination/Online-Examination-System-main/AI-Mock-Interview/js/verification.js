@@ -75,7 +75,7 @@ const VerificationEngine = (() => {
     });
 
     const roundNum = window._pendingRoundNum || 1;
-    const needsCamera = roundNum >= 3;
+    const needsCamera = roundNum >= 3; // Strict rule: Camera only for Round 3, 4, 5
 
     // Show/hide camera-related rows
     document.querySelectorAll('.verify-camera-group').forEach(el => {
@@ -156,6 +156,9 @@ const VerificationEngine = (() => {
     if (needsCamera) {
       _setStatus('camera', 'spinner', 'Requesting camera...');
       try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("HTTPS required or device missing");
+        }
         videoStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         _setStatus('camera', 'ok', 'Camera Ready');
         // Show preview
@@ -167,24 +170,79 @@ const VerificationEngine = (() => {
           if (videoEl) { videoEl.srcObject = videoStream; videoEl.play().catch(() => { }); }
         }
       } catch (e) {
-        _setStatus('camera', 'error', 'Camera Access Denied');
+        let msg = 'Camera Access Denied';
+        if (e.message && e.message.includes('HTTPS')) msg = 'Secure Connection (HTTPS) Required';
+        else if (e.name === 'NotFoundError') msg = 'No Web Camera Found (Hardware Missing)';
+        else if (e.name === 'NotAllowedError') {
+            msg = 'Camera Permission Blocked by Browser';
+            alert("🛑 CAMERA BLOCKED BY CHROME 🛑\n\nYour web browser is blocking the camera! I cannot turn it on with code until you give permission.\n\nTO FIX THIS NOW:\n1. Look at the top of your browser (the URL bar).\n2. Click the small Padlock 🔒 or Settings ⚙️ icon next to 'localhost:8081'.\n3. Find 'Camera' and change it to ALLOW.\n4. Reload the page and try again!");
+        }
+        
+        _setStatus('camera', 'error', msg);
         if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Retry Diagnostics'; startBtn.classList.remove('hidden'); }
+        
+        if (typeof UI !== 'undefined') UI.toast(msg, 'error');
         return;
       }
 
       _setStatus('mic', 'spinner', 'Requesting microphone...');
       try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("HTTPS required or device missing");
+        }
         audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         _setStatus('mic', 'ok', 'Microphone Ready');
       } catch (e) {
-        _setStatus('mic', 'error', 'Microphone Access Denied');
+        let msg = 'Microphone Access Denied';
+        if (e.message.includes('HTTPS')) msg = 'Secure Connection (HTTPS) Required';
+        else if (e.name === 'NotFoundError') msg = 'No Microphone Found';
+        else if (e.name === 'NotAllowedError') msg = 'Microphone Permission Blocked';
+
+        _setStatus('mic', 'error', msg);
         if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Retry Diagnostics'; startBtn.classList.remove('hidden'); }
+
+        if (typeof UI !== 'undefined') UI.toast(msg, 'error');
         return;
       }
 
       _setStatus('face', 'spinner', 'Detecting face...');
-      await new Promise(r => setTimeout(r, 1200));
-      _setStatus('face', 'ok', 'Face Detected');
+      if (typeof faceapi !== 'undefined') {
+        try {
+          if (typeof FaceDetection !== 'undefined' && FaceDetection.loadModels) {
+            await FaceDetection.loadModels();
+          }
+          const detector = new faceapi.TinyFaceDetectorOptions();
+          let faceFound = false;
+          let attempts = 0;
+          // Try for up to 5 seconds to detect a face
+          while (!faceFound && attempts < 25) {
+            if (videoEl && videoEl.readyState === 4) {
+              const detection = await faceapi.detectSingleFace(videoEl, detector);
+              if (detection) {
+                faceFound = true;
+                break;
+              }
+            }
+            await new Promise(r => setTimeout(r, 200));
+            attempts++;
+          }
+          if (faceFound) {
+            _setStatus('face', 'ok', 'Face Detected');
+          } else {
+            _setStatus('face', 'error', 'No Face Detected. Ensure good lighting and face camera directly.');
+            if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Retry Diagnostics'; startBtn.classList.remove('hidden'); }
+            return;
+          }
+        } catch (err) {
+          _setStatus('face', 'error', 'Face detection failed to initialize.');
+          if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Retry Diagnostics'; startBtn.classList.remove('hidden'); }
+          return;
+        }
+      } else {
+        _setStatus('face', 'error', 'Face API library missing');
+        if (startBtn) { startBtn.disabled = false; startBtn.textContent = 'Retry Diagnostics'; startBtn.classList.remove('hidden'); }
+        return;
+      }
     }
 
     _showProceedButton();

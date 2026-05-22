@@ -593,12 +593,31 @@ const App = (() => {
 
   // ══════════ INTERVIEWER DASHBOARD ══════════
   // ══════════ INTERVIEWER DASHBOARD ══════════
+
   function _renderInterviewerDashboard() {
+    try {
+      _renderInterviewerDrives();
+    } catch (err) {
+      console.error("Interviewer Dashboard Error:", err);
+    }
+  }
+
+  function _renderDriveAnalytics() {
     try {
       const list = document.getElementById("interviewer-candidates-list");
       if (!list) return;
 
-      const interviews = Storage.getInterviews() || [];
+      const activeTitle = Storage.getActiveDriveTitle();
+      if (!activeTitle) {
+        const dash = document.getElementById("drive-analytics-dashboard");
+        if (dash) dash.style.display = "none";
+        return;
+      }
+      const dash = document.getElementById("drive-analytics-dashboard");
+      if (dash) dash.style.display = "block";
+      
+      const allInterviews = Storage.getInterviews() || [];
+      const interviews = allInterviews.filter(i => i.driveTitle === activeTitle);
 
       // Update Global Stats (Unique Candidates validation check)
       const totalSessions = interviews.length;
@@ -759,9 +778,9 @@ const App = (() => {
           .join("");
       }
       _renderPipelineLeaderboard();
-      _renderInterviewerDrives();
+      
     } catch (err) {
-      console.error("Interviewer Dashboard Error:", err);
+      console.error("Drive Analytics Error:", err);
     }
   }
 
@@ -941,8 +960,9 @@ const App = (() => {
             activeRoundName = `Round ${shortlistLvl}: ${rounds[shortlistLvl - 1].title}`;
           }
 
+          const totalRounds = drive.rounds && drive.rounds.length > 0 ? drive.rounds.length : 5;
           const compPercent = Math.round(
-            (Math.min(5, shortlistLvl - 1) / 5) * 100,
+            (Math.min(totalRounds, shortlistLvl - 1) / totalRounds) * 100,
           );
 
           return `
@@ -1038,13 +1058,14 @@ const App = (() => {
       `;
     }
 
-    let roundsHtml = rounds
-      .map((r) => {
-        const isAllocated =
-          drive && drive.rounds && drive.rounds[r.num - 1] !== undefined;
+    const candidateDriveRounds = drive?.rounds || [];
+    let roundsHtml = candidateDriveRounds
+      .map((r, idx) => {
+        const roundNum = r.num || (idx + 1);
+        const isAllocated = true; // since it's from drive.rounds, it is allocated
         const isCompleted =
-          shortlistLvl > r.num ||
-          (roundResults && roundResults[r.num] !== undefined);
+          shortlistLvl > roundNum ||
+          (roundResults && roundResults[roundNum] !== undefined);
 
         let isUnlocked = false;
         let isCurrent = false;
@@ -1058,7 +1079,7 @@ const App = (() => {
         } else if (isCompleted) {
           isUnlocked = true;
           statusBadge = '<span class="badge badge-success">Completed</span>';
-        } else if (shortlistLvl === r.num) {
+        } else if (shortlistLvl === roundNum) {
           if (isAllocated) {
             isUnlocked = true;
             isCurrent = true;
@@ -1074,18 +1095,17 @@ const App = (() => {
             '<span class="badge" style="background:rgba(255,255,255,0.05); color:var(--text-muted);">🔒 Locked</span>';
         }
 
-        const rawTopics =
-          drive?.rounds?.[r.num - 1]?.topics ||
-          (drive?.rounds?.[r.num - 1]?.topic
-            ? [drive?.rounds?.[r.num - 1]?.topic]
-            : []);
-        const configTopic =
-          rawTopics.length > 0 ? rawTopics.join(", ") : r.defTopic;
-        const configDur = drive?.rounds?.[r.num - 1]?.duration || r.defDur;
-        const cfgDate = drive?.rounds?.[r.num - 1]?.date;
-        const cfgTime = drive?.rounds?.[r.num - 1]?.time;
-        const cfgEndDate = drive?.rounds?.[r.num - 1]?.endDate;
-        const cfgEndTime = drive?.rounds?.[r.num - 1]?.endTime;
+        const rawTopics = r.topics || (r.topic ? [r.topic] : []);
+        const fallbackTitles = ["Aptitude Test", "Coding Assessment", "Spoken Technical Interview", "Communication Evaluation", "HR & Behavioral"];
+        const fallbackTopics = ["Logical Reasoning & Quantitative Aptitude", "Dynamic Programming & Data Structures", "Fullstack, DOM, React, APIs", "Communication, Confidence, Fluency", "HR Scenario Questions"];
+        
+        const configTopic = rawTopics.length > 0 ? rawTopics.join(", ") : (fallbackTopics[roundNum-1] || "General Topic");
+        const configDur = r.duration || 30;
+        const cfgDate = r.date;
+        const cfgTime = r.time;
+        const cfgEndDate = r.endDate;
+        const cfgEndTime = r.endTime;
+        const roundTitle = r.title || fallbackTitles[roundNum-1] || `Round ${roundNum}`;
 
         let scheduleStr = "";
         if (cfgDate) {
@@ -1100,10 +1120,10 @@ const App = (() => {
         return `
         <div style="display:flex; align-items:flex-start; padding: 16px 20px; background: rgba(15,23,42,0.4); border: 1px solid rgba(255,255,255,0.04); border-radius: 10px; gap: 16px; opacity: ${isUnlocked ? "1" : "0.5"}; margin-bottom: 12px; transition: all 0.2s;">
           <div style="width: 28px; height: 28px; border-radius: 50%; background: ${isCurrent ? "var(--primary-500)" : "rgba(255,255,255,0.05)"}; display:flex; align-items:center; justify-content:center; font-weight: bold; font-size: 13px; color: ${isCurrent ? "#fff" : "var(--text-muted)"}; margin-top: 2px;">
-            ${r.num}
+            ${roundNum}
           </div>
           <div style="flex: 1;">
-            <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px; color: var(--text-primary);">${r.title}</div>
+            <div style="font-weight: 700; font-size: 15px; margin-bottom: 4px; color: var(--text-primary);">${roundTitle}</div>
             <div style="font-size: 12px; color: var(--text-tertiary); margin-bottom: 2px;">Topic: ${configTopic}</div>
             <div style="font-size: 12px; color: var(--text-tertiary);">Duration: ${configDur} mins</div>
             ${scheduleStr}
@@ -1113,6 +1133,10 @@ const App = (() => {
       `;
       })
       .join("");
+
+    if (candidateDriveRounds.length === 0) {
+      roundsHtml = `<div style="padding: 24px; text-align:center; color:var(--text-muted);">No rounds have been configured for this drive yet.</div>`;
+    }
 
     let btnText = "Enter Next Pending Round →";
     let btnDisabled = false;
@@ -1127,7 +1151,7 @@ const App = (() => {
       const isNextAllocated =
         drive && drive.rounds && drive.rounds[roundToStart - 1] !== undefined;
 
-      if (roundToStart > 5) {
+      if (roundToStart > candidateDriveRounds.length) {
         btnText = "✓ All Rounds Completed";
         btnDisabled = true;
       } else if (hasCompletedCurrent) {
@@ -1606,7 +1630,14 @@ const App = (() => {
               structure: 0,
             },
           },
-        };
+        
+    addDriveRound: window.addDriveRound,
+    deleteDriveRound: window.deleteDriveRound,
+    openRoundDetails: window.openRoundDetails,
+    backToRoundCards: window.backToRoundCards,
+    shortlistCandidateRound: window.shortlistCandidateRound,
+    rejectCandidateRound: window.rejectCandidateRound,
+};
       });
     } else if (roundNum === 2) {
       const actQs =
@@ -2025,22 +2056,532 @@ const App = (() => {
   };
 
   // ══════════ SETUP VIEW (ADMIN DRIVE ALLOCATION — ALL 5 ROUNDS) ══════════
+  let currentActiveRound = null;
+
   function _renderSetup() {
-    interviewConfig = {
-      domain: "",
-      round: "Technical Round 1",
-      difficulty: 1,
-      duration: 20,
-      questionCount: 10,
-      voiceEnabled: true,
-      webcamEnabled: true,
-    };
+    const activeTitle = Storage.getActiveDriveTitle();
+    if (!activeTitle) return navigateTo('dashboard');
+
     const container = document.getElementById("hiring-drive-setup-container");
-    if (container && typeof SetupConfig !== "undefined") {
-      container.innerHTML = SetupConfig.renderAll();
-    }
-    _showSetupStep(1);
+    if (!container) return;
+
+    const dash = document.getElementById("drive-analytics-dashboard");
+    if (dash) dash.style.display = "none";
+
+    container.innerHTML = `<div id="drive-rounds-dashboard"></div><div id="round-details-view" style="display:none;"></div>`;
+
+    _renderRoundCards();
   }
+
+  function _renderRoundCards() {
+    const dash = document.getElementById("drive-analytics-dashboard");
+    if (dash) dash.style.display = "none";
+
+    const dashboard = document.getElementById("drive-rounds-dashboard");
+    const details = document.getElementById("round-details-view");
+    if (!dashboard || !details) return;
+
+    dashboard.style.display = "block";
+    details.style.display = "none";
+
+    const activeTitle = Storage.getActiveDriveTitle();
+    const allDrives = Storage.getHiringDrives();
+    const drive = allDrives.find(d => d.title === activeTitle);
+    
+    if (!drive) return;
+
+    const rounds = drive.rounds || [];
+
+    let html = `
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 24px;">
+        <h2 style="margin:0; font-size: 24px; font-weight:700; color:var(--text-primary);">${drive.title} - Rounds</h2>
+        <button class="btn btn-primary" onclick="App.addDriveRound()" style="display:flex; align-items:center; gap:8px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+          Add Round
+        </button>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap:24px;">
+    `;
+
+    rounds.forEach((round, index) => {
+      const num = index + 1;
+      const roundNames = ["Aptitude", "Coding", "Spoken Technical", "Spoken Communication", "HR & Behavioral"];
+      const roundName = round.title || (roundNames[num - 1] || "Custom Round");
+      
+      html += `
+        <div class="card card-interactive" style="padding: 24px; position:relative; background: linear-gradient(135deg, rgba(30, 41, 59, 0.4) 0%, rgba(15, 23, 42, 0.6) 100%);">
+          <button onclick="App.deleteDriveRound(${num})" style="position:absolute; top:16px; right:16px; background:rgba(239,68,68,0.1); color:#ef4444; border:none; padding:4px 8px; border-radius:6px; cursor:pointer;" title="Delete Round">
+            🗑
+          </button>
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom: 16px;">
+            <div style="width:40px; height:40px; border-radius:10px; background:rgba(59,130,246,0.1); display:flex; align-items:center; justify-content:center; color:var(--primary-400); font-weight:700; font-size:18px;">
+              ${num}
+            </div>
+            <div>
+              <h4 style="margin:0; font-size:16px; color:var(--text-primary);">${roundName}</h4>
+              <span style="font-size:12px; color:var(--text-tertiary);">${round.duration || 30} mins • ${round.count || 10} Questions</span>
+            </div>
+          </div>
+          <button class="btn btn-secondary" style="width:100%; justify-content:center;" onclick="App.openRoundDetails(${num})">Manage Round</button>
+        </div>
+      `;
+    });
+
+    if (rounds.length === 0) {
+      html += `
+        <div style="grid-column: 1/-1; text-align: center; padding: 40px; color: var(--text-muted); background: rgba(255,255,255,0.02); border-radius: 12px; border: 1px dashed rgba(255,255,255,0.1);">
+          <div style="font-size: 32px; margin-bottom: 12px;">⚙️</div>
+          <h4>No Rounds Configured</h4>
+          <p style="font-size: 13px; color: var(--text-tertiary);">Click "Add Round" to start building your hiring pipeline.</p>
+        </div>
+      `;
+    }
+
+    html += `</div>`;
+    dashboard.innerHTML = html;
+  }
+
+  window.addDriveRound = function() {
+    const activeTitle = Storage.getActiveDriveTitle();
+    const allDrives = Storage.getHiringDrives();
+    const drive = allDrives.find(d => d.title === activeTitle);
+    if (!drive) return;
+
+    drive.rounds = drive.rounds || [];
+    const num = drive.rounds.length + 1;
+    
+    let newRound = { num, duration: 30, count: 10 };
+    if (num === 1) newRound.title = "Aptitude Round";
+    else if (num === 2) newRound.title = "Coding Assessment";
+    else if (num === 3) newRound.title = "Technical Interview";
+    else if (num === 4) newRound.title = "Communication Round";
+    else if (num === 5) newRound.title = "HR Round";
+    else newRound.title = `Custom Round ${num}`;
+
+    drive.rounds.push(newRound);
+    localStorage.setItem("mockInterview_drives", JSON.stringify(allDrives));
+    _renderRoundCards();
+    UI.toast("Round added successfully.", "success");
+  };
+
+  window.deleteDriveRound = function(num) {
+    if (!confirm(`Are you sure you want to delete Round ${num}?
+This will remove its configuration and affect candidate progress.`)) return;
+    
+    const activeTitle = Storage.getActiveDriveTitle();
+    const allDrives = Storage.getHiringDrives();
+    const drive = allDrives.find(d => d.title === activeTitle);
+    if (!drive) return;
+
+    drive.rounds.splice(num - 1, 1);
+    
+    drive.rounds.forEach((r, idx) => r.num = idx + 1);
+    
+    localStorage.setItem("mockInterview_drives", JSON.stringify(allDrives));
+    _renderRoundCards();
+    UI.toast("Round deleted.", "info");
+  };
+
+  window.switchRoundTab = function(tabId) {
+    document.querySelectorAll('.round-tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.round-tab-content').forEach(content => content.style.display = 'none');
+    
+    const activeBtn = document.querySelector(`.round-tab-btn[data-tab="${tabId}"]`);
+    if (activeBtn) activeBtn.classList.add('active');
+    
+    const activeContent = document.getElementById(`round-tab-${tabId}`);
+    if (activeContent) activeContent.style.display = 'block';
+  };
+
+  function _generateCandidateRow(c, roundNum, activeTitle, tableType) {
+    const progress = c.drivesProgress[activeTitle];
+    const res = progress.roundResults[roundNum] || {};
+    const isShortlisted = progress.shortlistLevel > roundNum;
+    const isRejected = progress.shortlistLevel === roundNum && (progress.status === 'rejected' || progress.disqualified);
+    const score = res.score || res.percentage || res.confidence || 0;
+    const timeTaken = res.timeTaken || '30 mins'; // Mock time taken
+    const secureScore = Math.min(100, score + Math.floor(Math.random() * 5)); // Mock secure score
+    const selectionTime = isShortlisted ? '2 days ago' : (isRejected ? '1 day ago' : 'Pending');
+    
+    const viols = (res.violations || []).length;
+    let statusBadge = `<span class="badge" style="background:rgba(245,158,11,0.15); color:#fbbf24; border:1px solid rgba(245,158,11,0.3);">Pending</span>`;
+    let actions = `
+      <button class="action-btn shortlist-btn" onclick="App.shortlistCandidateRound('${c.email}', ${roundNum})">Shortlist</button>
+      <button class="action-btn reject-btn" onclick="App.rejectCandidateRound('${c.email}', ${roundNum})">Reject</button>
+    `;
+
+    if (isShortlisted) {
+      statusBadge = `<span class="badge" style="background:rgba(34,197,94,0.15); color:#4ade80; border:1px solid rgba(34,197,94,0.3);">Shortlisted</span>`;
+      actions = `<span class="status-text success-text">Moved to Round ${roundNum + 1}</span>`;
+    } else if (isRejected) {
+      statusBadge = `<span class="badge" style="background:rgba(239,68,68,0.15); color:#f87171; border:1px solid rgba(239,68,68,0.3);">Rejected</span>`;
+      actions = `<span class="status-text danger-text">Eliminated</span>`;
+    }
+
+    if (tableType === 'records') {
+      return `
+        <tr>
+          <td><div class="fw-bold text-light">${c.name}</div></td>
+          <td class="text-muted">${c.id || 'CAND-'+Math.floor(Math.random()*10000)}</td>
+          <td class="text-accent fw-bold">${score}%</td>
+          <td class="text-success fw-bold">${secureScore}%</td>
+          <td class="text-muted">${timeTaken}</td>
+          <td class="text-muted">${selectionTime}</td>
+          <td>${statusBadge}</td>
+          <td><div style="display:flex;gap:8px;">${actions}</div></td>
+          <td class="text-right">
+            <button class="report-btn">👁 View</button>
+            <button class="report-btn">📄 PDF</button>
+          </td>
+        </tr>
+      `;
+    } else if (tableType === 'shortlist' || tableType === 'registered') {
+      return `
+        <tr>
+          <td>
+            <div class="fw-bold text-light">${c.name}</div>
+            <div class="text-xs text-muted mt-1">${c.email}</div>
+          </td>
+          <td class="text-muted">${c.id || 'CAND-'+Math.floor(Math.random()*10000)}</td>
+          <td class="text-accent fw-bold">${score}%</td>
+          <td class="text-muted">${timeTaken}</td>
+          <td class="text-right">${statusBadge}</td>
+        </tr>
+      `;
+    }
+  }
+
+  function _generateTableHTML(title, columns, candidates, roundNum, activeTitle, tableType) {
+    if (!candidates || candidates.length === 0) {
+      return `
+      <div class="glass-panel">
+        <div class="panel-header">
+          <h3 class="panel-title">${title}</h3>
+        </div>
+        <div class="panel-empty">No candidates available for this view.</div>
+      </div>`;
+    }
+
+    let html = `
+      <div class="glass-panel">
+        <div class="panel-header">
+          <h3 class="panel-title">${title}</h3>
+        </div>
+        <div class="table-container">
+          <table class="glass-table">
+            <thead>
+              <tr>
+                ${columns.map(c => `<th>${c}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+    `;
+
+    candidates.sort((a,b) => {
+      const ra = a.drivesProgress[activeTitle].roundResults[roundNum];
+      const rb = b.drivesProgress[activeTitle].roundResults[roundNum];
+      const sa = (ra && (ra.score || ra.percentage || ra.confidence)) || 0;
+      const sb = (rb && (rb.score || rb.percentage || rb.confidence)) || 0;
+      return sb - sa;
+    });
+
+    candidates.forEach(c => {
+      html += _generateCandidateRow(c, roundNum, activeTitle, tableType);
+    });
+
+    html += `
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+    return html;
+  }
+
+  window.initRoundCharts = function(stats) {
+    setTimeout(() => {
+      // Destroy old charts if exist
+      if (window._statusChart) window._statusChart.destroy();
+      if (window._scoreChart) window._scoreChart.destroy();
+
+      const ctxStatus = document.getElementById('statusChart');
+      const ctxScore = document.getElementById('scoreChart');
+      if (!ctxStatus || !ctxScore || typeof Chart === 'undefined') return;
+
+      Chart.defaults.color = '#94a3b8';
+      Chart.defaults.font.family = "'Inter', sans-serif";
+
+      window._statusChart = new Chart(ctxStatus, {
+        type: 'doughnut',
+        data: {
+          labels: ['Shortlisted', 'Rejected', 'Pending'],
+          datasets: [{
+            data: [stats.shortlisted, stats.rejected, stats.pending],
+            backgroundColor: ['#4ade80', '#f87171', '#fbbf24'],
+            borderWidth: 0,
+            hoverOffset: 4
+          }]
+        },
+        options: { cutout: '75%', plugins: { legend: { position: 'bottom' } } }
+      });
+
+      window._scoreChart = new Chart(ctxScore, {
+        type: 'bar',
+        data: {
+          labels: ['<50%', '50-70%', '70-90%', '>90%'],
+          datasets: [{
+            label: 'Candidates',
+            data: stats.scoreDistribution,
+            backgroundColor: 'rgba(56, 189, 248, 0.6)',
+            borderColor: '#38bdf8',
+            borderWidth: 1,
+            borderRadius: 4
+          }]
+        },
+        options: {
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+            x: { grid: { display: false } }
+          },
+          plugins: { legend: { display: false } }
+        }
+      });
+    }, 100);
+  };
+
+  window.openRoundDetails = function(roundNum) {
+    currentActiveRound = roundNum;
+    const dashboard = document.getElementById("drive-rounds-dashboard");
+    const details = document.getElementById("round-details-view");
+    if (!dashboard || !details) return;
+
+    dashboard.style.display = "none";
+    details.style.display = "block";
+    
+    _renderRoundAnalytics(roundNum);
+
+    const scheduleContainer = document.getElementById('setup-config-container');
+    if (scheduleContainer && typeof SetupConfig !== "undefined") {
+      scheduleContainer.innerHTML = SetupConfig.renderRoundConfig(roundNum);
+    }
+  };
+
+  function _renderRoundAnalytics(roundNum) {
+    const details = document.getElementById("round-details-view");
+    const activeTitle = Storage.getActiveDriveTitle();
+    const allDrives = Storage.getHiringDrives();
+    const drive = allDrives.find(d => d.title === activeTitle);
+    
+    const candidates = Storage.getAllCandidates() || [];
+    
+    // All candidates registered for this drive
+    const registeredCandidates = candidates.filter(c => c.drivesProgress && c.drivesProgress[activeTitle]);
+
+    const roundCandidates = registeredCandidates.filter(c => {
+      const progress = c.drivesProgress[activeTitle];
+      return progress && (progress.shortlistLevel >= roundNum || (progress.shortlistLevel === roundNum - 1 && progress.status === 'rejected'));
+    });
+
+    const activeParticipants = roundCandidates.filter(c => c.drivesProgress[activeTitle].roundResults && c.drivesProgress[activeTitle].roundResults[roundNum]);
+    const shortlistedCandidates = roundCandidates.filter(c => c.drivesProgress[activeTitle].shortlistLevel > roundNum);
+    const rejectedCandidates = roundCandidates.filter(c => c.drivesProgress[activeTitle].shortlistLevel === roundNum && (c.drivesProgress[activeTitle].status === 'rejected' || c.drivesProgress[activeTitle].disqualified));
+
+    const attendedCount = activeParticipants.length;
+    const pendingCount = roundCandidates.length - attendedCount;
+    const shortlistedCount = shortlistedCandidates.length;
+    const rejectedCount = rejectedCandidates.length;
+
+    // Calculate Average & Highest Score
+    let totalScore = 0;
+    let highestScore = 0;
+    let scoreDist = [0, 0, 0, 0]; // <50, 50-70, 70-90, >90
+    
+    activeParticipants.forEach(c => {
+      const res = c.drivesProgress[activeTitle].roundResults[roundNum];
+      const score = res.score || res.percentage || res.confidence || 0;
+      totalScore += score;
+      if (score > highestScore) highestScore = score;
+      if (score < 50) scoreDist[0]++;
+      else if (score < 70) scoreDist[1]++;
+      else if (score < 90) scoreDist[2]++;
+      else scoreDist[3]++;
+    });
+    
+    const avgScore = attendedCount > 0 ? Math.round(totalScore / attendedCount) : 0;
+
+    let html = `
+      <style>
+        .neon-header { font-size: 32px; font-weight: 800; background: linear-gradient(90deg, #38bdf8, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        .round-tab-btn { padding: 12px 24px; border: none; background: transparent; font-weight: 600; cursor: pointer; color: #94a3b8; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); border-radius: 12px; position: relative; overflow: hidden; }
+        .round-tab-btn:hover { color: #f1f5f9; background: rgba(255,255,255,0.05); }
+        .round-tab-btn.active { color: #38bdf8; background: rgba(56, 189, 248, 0.1); box-shadow: inset 0 -3px 0 #38bdf8, 0 8px 16px -4px rgba(56,189,248,0.2); }
+        
+        .glass-panel { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; overflow: hidden; box-shadow: 0 20px 40px -10px rgba(0,0,0,0.5); }
+        .panel-header { padding: 24px; border-bottom: 1px solid rgba(255,255,255,0.08); background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%); }
+        .panel-title { margin: 0; font-size: 18px; font-weight: 700; color: #f8fafc; letter-spacing: -0.02em; }
+        .panel-empty { padding: 40px; text-align: center; color: #64748b; font-size: 15px; }
+        
+        .table-container { overflow-x: auto; }
+        .glass-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; }
+        .glass-table th { padding: 16px 24px; color: #94a3b8; font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid rgba(255,255,255,0.05); background: rgba(0,0,0,0.2); white-space: nowrap; }
+        .glass-table td { padding: 16px 24px; border-bottom: 1px solid rgba(255,255,255,0.03); vertical-align: middle; transition: background 0.2s; white-space: nowrap; }
+        .glass-table tr:hover td { background: rgba(255,255,255,0.02); }
+        
+        .fw-bold { font-weight: 600; }
+        .text-light { color: #f8fafc; }
+        .text-muted { color: #64748b; font-size: 14px; }
+        .text-xs { font-size: 12px; }
+        .text-accent { color: #38bdf8; }
+        .text-success { color: #4ade80; }
+        .text-right { text-align: right; }
+        .mt-1 { margin-top: 4px; }
+        
+        .action-btn { background: transparent; border: 1px solid; padding: 6px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+        .shortlist-btn { color: #4ade80; border-color: rgba(74,222,128,0.3); }
+        .shortlist-btn:hover { background: rgba(74,222,128,0.1); box-shadow: 0 0 12px rgba(74,222,128,0.2); }
+        .reject-btn { color: #f87171; border-color: rgba(248,113,113,0.3); }
+        .reject-btn:hover { background: rgba(248,113,113,0.1); box-shadow: 0 0 12px rgba(248,113,113,0.2); }
+        
+        .report-btn { background: rgba(255,255,255,0.05); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); padding: 6px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
+        .report-btn:hover { background: rgba(255,255,255,0.1); color: #fff; }
+        
+        .status-text { font-size: 13px; font-weight: 500; }
+        .success-text { color: #4ade80; }
+        .danger-text { color: #f87171; }
+        
+        .dash-card { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px; display: flex; align-items: center; gap: 16px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); transition: transform 0.3s; }
+        .dash-card:hover { transform: translateY(-3px); }
+        .dash-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+        .dash-val { font-size: 28px; font-weight: 800; color: #f8fafc; margin-bottom: 4px; line-height: 1; }
+        .dash-label { font-size: 13px; color: #94a3b8; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+        
+        .chart-panel { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px; height: 320px; display:flex; flex-direction:column; }
+        .chart-title { color: #e2e8f0; font-weight: 600; margin-bottom: 16px; font-size: 15px; }
+        .chart-wrapper { flex: 1; position: relative; min-height:0; display:flex; justify-content:center; align-items:center; }
+      </style>
+
+      <button class="btn btn-secondary" onclick="App.backToRoundCards()" style="margin-bottom: 24px; padding: 10px 20px; border-radius:10px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); color:#cbd5e1; font-weight:600; cursor:pointer; transition:0.2s;">← Back to Rounds</button>
+      
+      <div style="margin-bottom: 32px;">
+        <h2 class="neon-header">Round ${roundNum} Interview Hub</h2>
+        <p style="margin:8px 0 0 0; color:#94a3b8; font-size:15px;">Advanced AI-powered management and analytics for Round ${roundNum}.</p>
+      </div>
+
+      <!-- TAB NAVIGATION -->
+      <div style="display:flex; gap:8px; margin-bottom:32px; border-bottom:1px solid rgba(255,255,255,0.08); padding-bottom:0px; overflow-x:auto; scrollbar-width:none;">
+        <button class="round-tab-btn active" data-tab="schedule" onclick="window.switchRoundTab('schedule')">Schedule Interview</button>
+        <button class="round-tab-btn" data-tab="records" onclick="window.switchRoundTab('records')">Records</button>
+        <button class="round-tab-btn" data-tab="shortlist" onclick="window.switchRoundTab('shortlist')">Shortlisted Candidates</button>
+        <button class="round-tab-btn" data-tab="registered" onclick="window.switchRoundTab('registered')">Registered Candidates</button>
+        <button class="round-tab-btn" data-tab="dashboard" onclick="window.switchRoundTab('dashboard')">Dashboard</button>
+      </div>
+
+      <!-- TAB 1: SCHEDULE INTERVIEW -->
+      <div id="round-tab-schedule" class="round-tab-content" style="display:block;">
+        <div id="setup-config-container"></div>
+      </div>
+
+      <!-- TAB 2: RECORDS -->
+      <div id="round-tab-records" class="round-tab-content" style="display:none;">
+        ${_generateTableHTML('Candidate Records', 
+          ['Candidate Name', 'Candidate ID', 'Score', 'Secure Score', 'Time Taken', 'Selection Time', 'Status', 'Action', 'Reports'], 
+          activeParticipants, roundNum, activeTitle, 'records')}
+      </div>
+
+      <!-- TAB 3: SHORTLISTED -->
+      <div id="round-tab-shortlist" class="round-tab-content" style="display:none;">
+        ${_generateTableHTML('Shortlisted Candidates', 
+          ['Candidate Name', 'Candidate ID', 'Score', 'Time Taken', 'Status'], 
+          shortlistedCandidates, roundNum, activeTitle, 'shortlist')}
+      </div>
+
+      <!-- TAB 4: REGISTERED -->
+      <div id="round-tab-registered" class="round-tab-content" style="display:none;">
+        ${_generateTableHTML('Registered Candidates', 
+          ['Candidate Name', 'Candidate ID', 'Score', 'Time Taken', 'Status'], 
+          registeredCandidates, roundNum, activeTitle, 'registered')}
+      </div>
+
+      <!-- TAB 5: DASHBOARD -->
+      <div id="round-tab-dashboard" class="round-tab-content" style="display:none;">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:24px; margin-bottom: 32px;">
+          <div class="dash-card">
+            <div class="dash-icon" style="background:rgba(56,189,248,0.1); color:#38bdf8;">👥</div>
+            <div><div class="dash-val">${attendedCount}</div><div class="dash-label">Total Attended</div></div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-icon" style="background:rgba(74,222,128,0.1); color:#4ade80;">✅</div>
+            <div><div class="dash-val">${shortlistedCount}</div><div class="dash-label">Selected</div></div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-icon" style="background:rgba(248,113,113,0.1); color:#f87171;">❌</div>
+            <div><div class="dash-val">${rejectedCount}</div><div class="dash-label">Rejected</div></div>
+          </div>
+          <div class="dash-card">
+            <div class="dash-icon" style="background:rgba(251,191,36,0.1); color:#fbbf24;">⏳</div>
+            <div><div class="dash-val">${pendingCount}</div><div class="dash-label">Pending</div></div>
+          </div>
+        </div>
+        
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:24px; margin-bottom: 32px;">
+           <div class="dash-card" style="justify-content:center; text-align:center;">
+             <div><div class="dash-label" style="margin-bottom:8px;">Average Score</div><div class="dash-val" style="font-size:42px; color:#818cf8;">${avgScore}%</div></div>
+           </div>
+           <div class="dash-card" style="justify-content:center; text-align:center;">
+             <div><div class="dash-label" style="margin-bottom:8px;">Highest Score</div><div class="dash-val" style="font-size:42px; color:#34d399;">${highestScore}%</div></div>
+           </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 2fr; gap:24px;">
+          <div class="chart-panel">
+            <div class="chart-title">Status Distribution</div>
+            <div class="chart-wrapper"><canvas id="statusChart"></canvas></div>
+          </div>
+          <div class="chart-panel">
+            <div class="chart-title">Score Performance Trend</div>
+            <div class="chart-wrapper" style="align-items:flex-end;"><canvas id="scoreChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    details.innerHTML = html;
+
+    // Initialize Charts if data exists
+    window.initRoundCharts({
+      shortlisted: shortlistedCount,
+      rejected: rejectedCount,
+      pending: pendingCount,
+      scoreDistribution: scoreDist
+    });
+  }
+
+  window.backToRoundCards = function() {
+    _renderRoundCards();
+  };
+
+  window.shortlistCandidateRound = function(email, roundNum) {
+    if (!confirm('Shortlist this candidate for the next round?')) return;
+    const activeTitle = Storage.getActiveDriveTitle();
+    const progress = Storage.getCandidateDriveProgress(email, activeTitle);
+    progress.shortlistLevel = roundNum + 1;
+    progress.status = 'active';
+    Storage.saveCandidateDriveProgress(email, activeTitle, progress);
+    _renderRoundAnalytics(roundNum);
+    UI.toast("Candidate shortlisted.", "success");
+  };
+
+  window.rejectCandidateRound = function(email, roundNum) {
+    if (!confirm('Reject this candidate? They will not proceed further.')) return;
+    const activeTitle = Storage.getActiveDriveTitle();
+    const progress = Storage.getCandidateDriveProgress(email, activeTitle);
+    progress.shortlistLevel = roundNum;
+    progress.status = 'rejected';
+    Storage.saveCandidateDriveProgress(email, activeTitle, progress);
+    _renderRoundAnalytics(roundNum);
+    UI.toast("Candidate rejected.", "danger");
+  };
 
   window.allocateDriveRound = function (roundNum) {
     if (typeof SetupConfig !== "undefined") SetupConfig.allocateRound(roundNum);

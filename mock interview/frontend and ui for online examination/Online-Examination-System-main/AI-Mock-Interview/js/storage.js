@@ -288,24 +288,54 @@ const Storage = (() => {
 
   function getAllCandidates() {
     selfHealCandidateProgress();
-    return Object.values(_get(KEYS.CANDIDATES) || {});
+    const activeTitle = getActiveDriveTitle();
+    const all = Object.values(_get(KEYS.CANDIDATES) || {});
+    return all.map(cData => {
+      if (activeTitle && cData.drivesProgress && cData.drivesProgress[activeTitle]) {
+        const progress = cData.drivesProgress[activeTitle];
+        return {
+          ...cData,
+          shortlistLevel: progress.shortlistLevel,
+          roundResults: progress.roundResults,
+          status: progress.status,
+          failedRound: progress.failedRound,
+          disqualified: progress.disqualified,
+          disqualificationReason: progress.disqualificationReason
+        };
+      }
+      return {
+        ...cData,
+        shortlistLevel: 1,
+        roundResults: {},
+        status: 'active'
+      };
+    });
   }
 
   function getCandidateData(email) {
     const data = _get(KEYS.CANDIDATES) || {};
     const cData = data[email] || { email, shortlistLevel: 1, roundResults: {}, status: 'active', drivesProgress: {} };
     
-    // Auto-sync active drive progress to top-level fields for seamless backward compatibility!
     const activeTitle = getActiveDriveTitle();
     cData.drivesProgress = cData.drivesProgress || {};
+    
+    // If it's a legacy candidate with progress but no drivesProgress, migrate to a "Legacy Drive"
+    if (Object.keys(cData.drivesProgress).length === 0 && (cData.shortlistLevel > 1 || Object.keys(cData.roundResults || {}).length > 0)) {
+        cData.drivesProgress['Legacy Campaign'] = {
+            shortlistLevel: cData.shortlistLevel || 1,
+            roundResults: cData.roundResults || {},
+            status: cData.status || 'active',
+            failedRound: cData.failedRound,
+            disqualified: cData.disqualified,
+            disqualificationReason: cData.disqualificationReason
+        };
+    }
+
     if (!cData.drivesProgress[activeTitle]) {
       cData.drivesProgress[activeTitle] = {
-        shortlistLevel: cData.shortlistLevel || 1,
-        roundResults: cData.roundResults || {},
-        status: cData.status || 'active',
-        failedRound: cData.failedRound,
-        disqualified: cData.disqualified,
-        disqualificationReason: cData.disqualificationReason
+        shortlistLevel: 1,
+        roundResults: {},
+        status: 'active'
       };
       // Save it immediately so it persists
       data[email] = cData;
@@ -341,11 +371,12 @@ const Storage = (() => {
   }
 
   function getActiveDriveTitle() {
-    const saved = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mockai_active_drive') : null;
-    if (saved) return saved;
-    if (typeof window !== 'undefined' && window._currentDriveTitle) {
-      return window._currentDriveTitle;
+    if (typeof window !== 'undefined' && window.selectedCandidateDrive) {
+      return window.selectedCandidateDrive;
     }
+    const active = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem("mockai_active_drive") : null;
+    if (active) return active;
+    
     const allDrives = getHiringDrives();
     if (allDrives.length > 0) {
       return allDrives[allDrives.length - 1].title;

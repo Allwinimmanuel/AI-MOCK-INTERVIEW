@@ -201,34 +201,7 @@
           metrics.</p>
       </div>
 
-      <div class="stats-grid">
-        <div class="stat-card"
-          style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(30, 41, 59, 0.5));">
-          <div class="stat-icon">👥</div>
-          <div class="stat-value" id="interviewer-total-candidates">0</div>
-          <div class="stat-label">Total Candidates</div>
-        </div>
-        <div class="stat-card"
-          style="background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(30, 41, 59, 0.5));">
-          <div class="stat-icon">⭐</div>
-          <div class="stat-value" id="interviewer-avg-score">0%</div>
-          <div class="stat-label">Average Score</div>
-        </div>
-        <div class="stat-card"
-          style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(30, 41, 59, 0.5));">
-          <div class="stat-icon">⚠️</div>
-          <div class="stat-value" id="interviewer-total-violations">0</div>
-          <div class="stat-label">Security Alerts</div>
-        </div>
-        <div class="stat-card"
-          style="background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(30, 41, 59, 0.5));">
-          <div class="stat-icon">📈</div>
-          <div class="stat-value" id="interviewer-pass-rate">0%</div>
-          <div class="stat-label">Pass Rate</div>
-        </div>
-      </div>
-
-      <!-- ═══════ RECRUITMENT DRIVES SECTION ═══════ -->
+            <!-- ═══════ RECRUITMENT DRIVES SECTION ═══════ -->
       <div class="card" style="padding: 24px; margin-bottom: 32px; border: 1px solid rgba(59, 130, 246, 0.2); background: linear-gradient(135deg, rgba(30, 41, 59, 0.4), rgba(15, 23, 42, 0.6));">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:16px;">
           <div>
@@ -247,104 +220,7 @@
         </div>
       </div>
 
-      <!-- Ranking & Analytics Section -->
-      <div style="display:grid; grid-template-columns: 1fr 2fr; gap:24px; margin-bottom:32px;">
-        <!-- Ranking Leaderboard -->
-        <div class="card" style="padding: 24px;">
-          <h3 class="mb-4" style="display:flex; align-items:center; gap:10px;">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z">
-              </path>
-            </svg>
-            Candidate Rankings
-          </h3>
-          <div id="interviewer-rankings-list" style="display:flex; flex-direction:column; gap:12px;">
-            <!-- Ranking items will be injected here -->
           </div>
-        </div>
-
-        <!-- Performance Chart -->
-        <div class="card" style="padding: 24px;">
-          <h3 class="mb-4" style="display:flex; align-items:center; gap:10px;">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path d="M18 20V10M12 20V4M6 20v-6"></path>
-            </svg>
-            Performance Overview
-          </h3>
-          <div style="height: 300px; width: 100%;">
-            <canvas id="interviewer-performance-chart"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Premium Recruitment Pipeline & Tie-Breaker Shortlisting Panel -->
-      <div class="card" style="padding: 24px; margin-bottom: 32px; border: 1px solid rgba(168, 85, 247, 0.2); background: linear-gradient(135deg, rgba(30, 41, 59, 0.4), rgba(15, 23, 42, 0.6));">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:16px;">
-          <div>
-            <h3 style="font-size:20px; display:flex; align-items:center; gap:10px; color: var(--accent-300);">
-              🏆 Enterprise Recruitment Shortlist &amp; Tie-Breaker Engine
-            </h3>
-            <p style="font-size:13px; color:var(--text-tertiary); margin-top:4px;">Compare candidates across rounds with strict, multi-dimensional ranking rules.</p>
-          </div>
-          <div style="display:flex; gap:10px;">
-            <select id="leaderboard-round-select" onchange="App.renderPipelineLeaderboard()" class="form-control" style="padding:8px 16px; font-size:13px; background:var(--bg-glass); border:1px solid var(--border-primary); color:var(--text-primary); border-radius:8px;">
-              <option value="1">Round 1: Aptitude Leaderboard</option>
-              <option value="2">Round 2: Coding Leaderboard</option>
-              <option value="3">Round 3: Spoken Technical Leaderboard</option>
-              <option value="4">Round 4: Spoken Communication Leaderboard</option>
-              <option value="5">Round 5: HR / Leadership Leaderboard</option>
-            </select>
-            <button onclick="App.autoShortlistTopCandidates()" class="btn btn-primary btn-sm" style="padding:8px 16px; font-size:12px;">Auto-Shortlist Top 3</button>
-          </div>
-        </div>
-        <div style="overflow-x:auto;">
-          <table style="width:100%; border-collapse:collapse; text-align:left;">
-            <thead>
-              <tr style="border-bottom:2px solid var(--border-primary); background:rgba(255,255,255,0.02);">
-                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Rank</th>
-                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Candidate</th>
-                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Main Score</th>
-                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Tie-Breaker Metrics &amp; Details</th>
-                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Current Pipeline Status</th>
-                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Action</th>
-              </tr>
-            </thead>
-            <tbody id="pipeline-leaderboard-body">
-              <!-- Dynamically rendered by App.renderPipelineLeaderboard() -->
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 32px;">
-        <div
-          style="padding: 20px 24px; border-bottom: 1px solid var(--border-primary); display:flex; justify-content:space-between; align-items:center;">
-          <h3 style="font-size:18px;">Detailed Session Logs</h3>
-          <span style="font-size:12px; color:var(--text-tertiary);">Recent Activity</span>
-        </div>
-        <div style="overflow-x: auto;">
-          <table style="width: 100%; text-align: left; border-collapse: collapse;">
-            <thead style="background: var(--bg-secondary); border-bottom: 1px solid var(--border-primary);">
-              <tr>
-                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Candidate</th>
-                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Domain</th>
-                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Score</th>
-                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Security Strikes</th>
-                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Status</th>
-                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Action</th>
-              </tr>
-            </thead>
-            <tbody id="interviewer-candidates-list">
-              <!-- Populated by JS -->
-              <tr>
-                <td colspan="6" style="padding: 24px; text-align: center; color: var(--text-muted);">No candidate
-                  reports available yet.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
   </div>
 
 
@@ -467,7 +343,138 @@
         <!-- ── STEP 1: Hiring Drive Setup ── -->
         <div id="setup-step-1" class="setup-step active">
           <!-- Rendered by JS App._renderSetup -->
-          <div id="hiring-drive-setup-container"></div>
+          
+    <div id="drive-analytics-dashboard" style="display:none; margin-bottom: 32px;">
+        <div class="stats-grid">
+        <div class="stat-card"
+          style="background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(30, 41, 59, 0.5));">
+          <div class="stat-icon">👥</div>
+          <div class="stat-value" id="interviewer-total-candidates">0</div>
+          <div class="stat-label">Total Candidates</div>
+        </div>
+        <div class="stat-card"
+          style="background: linear-gradient(135deg, rgba(34, 197, 94, 0.1), rgba(30, 41, 59, 0.5));">
+          <div class="stat-icon">⭐</div>
+          <div class="stat-value" id="interviewer-avg-score">0%</div>
+          <div class="stat-label">Average Score</div>
+        </div>
+        <div class="stat-card"
+          style="background: linear-gradient(135deg, rgba(239, 68, 68, 0.1), rgba(30, 41, 59, 0.5));">
+          <div class="stat-icon">⚠️</div>
+          <div class="stat-value" id="interviewer-total-violations">0</div>
+          <div class="stat-label">Security Alerts</div>
+        </div>
+        <div class="stat-card"
+          style="background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(30, 41, 59, 0.5));">
+          <div class="stat-icon">📈</div>
+          <div class="stat-value" id="interviewer-pass-rate">0%</div>
+          <div class="stat-label">Pass Rate</div>
+        </div>
+      </div>
+
+
+        <!-- Ranking & Analytics Section -->
+      <div style="display:grid; grid-template-columns: 1fr 2fr; gap:24px; margin-bottom:32px;">
+        <!-- Ranking Leaderboard -->
+        <div class="card" style="padding: 24px;">
+          <h3 class="mb-4" style="display:flex; align-items:center; gap:10px;">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z">
+              </path>
+            </svg>
+            Candidate Rankings
+          </h3>
+          <div id="interviewer-rankings-list" style="display:flex; flex-direction:column; gap:12px;">
+            <!-- Ranking items will be injected here -->
+          </div>
+        </div>
+
+        <!-- Performance Chart -->
+        <div class="card" style="padding: 24px;">
+          <h3 class="mb-4" style="display:flex; align-items:center; gap:10px;">
+            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M18 20V10M12 20V4M6 20v-6"></path>
+            </svg>
+            Performance Overview
+          </h3>
+          <div style="height: 300px; width: 100%;">
+            <canvas id="interviewer-performance-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Premium Recruitment Pipeline & Tie-Breaker Shortlisting Panel -->
+      <div class="card" style="padding: 24px; margin-bottom: 32px; border: 1px solid rgba(168, 85, 247, 0.2); background: linear-gradient(135deg, rgba(30, 41, 59, 0.4), rgba(15, 23, 42, 0.6));">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px; flex-wrap:wrap; gap:16px;">
+          <div>
+            <h3 style="font-size:20px; display:flex; align-items:center; gap:10px; color: var(--accent-300);">
+              🏆 Enterprise Recruitment Shortlist &amp; Tie-Breaker Engine
+            </h3>
+            <p style="font-size:13px; color:var(--text-tertiary); margin-top:4px;">Compare candidates across rounds with strict, multi-dimensional ranking rules.</p>
+          </div>
+          <div style="display:flex; gap:10px;">
+            <select id="leaderboard-round-select" onchange="App.renderPipelineLeaderboard()" class="form-control" style="padding:8px 16px; font-size:13px; background:var(--bg-glass); border:1px solid var(--border-primary); color:var(--text-primary); border-radius:8px;">
+              <option value="1">Round 1: Aptitude Leaderboard</option>
+              <option value="2">Round 2: Coding Leaderboard</option>
+              <option value="3">Round 3: Spoken Technical Leaderboard</option>
+              <option value="4">Round 4: Spoken Communication Leaderboard</option>
+              <option value="5">Round 5: HR / Leadership Leaderboard</option>
+            </select>
+            <button onclick="App.autoShortlistTopCandidates()" class="btn btn-primary btn-sm" style="padding:8px 16px; font-size:12px;">Auto-Shortlist Top 3</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; text-align:left;">
+            <thead>
+              <tr style="border-bottom:2px solid var(--border-primary); background:rgba(255,255,255,0.02);">
+                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Rank</th>
+                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Candidate</th>
+                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Main Score</th>
+                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Tie-Breaker Metrics &amp; Details</th>
+                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Current Pipeline Status</th>
+                <th style="padding:12px; font-size:12px; text-transform:uppercase; color:var(--text-tertiary);">Action</th>
+              </tr>
+            </thead>
+            <tbody id="pipeline-leaderboard-body">
+              <!-- Dynamically rendered by App.renderPipelineLeaderboard() -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 32px;">
+        <div
+          style="padding: 20px 24px; border-bottom: 1px solid var(--border-primary); display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="font-size:18px;">Detailed Session Logs</h3>
+          <span style="font-size:12px; color:var(--text-tertiary);">Recent Activity</span>
+        </div>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; text-align: left; border-collapse: collapse;">
+            <thead style="background: var(--bg-secondary); border-bottom: 1px solid var(--border-primary);">
+              <tr>
+                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Candidate</th>
+                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Domain</th>
+                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Score</th>
+                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Security Strikes</th>
+                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Status</th>
+                <th style="padding: 16px; font-weight: 600; color: var(--text-secondary);">Action</th>
+              </tr>
+            </thead>
+            <tbody id="interviewer-candidates-list">
+              <!-- Populated by JS -->
+              <tr>
+                <td colspan="6" style="padding: 24px; text-align: center; color: var(--text-muted);">No candidate
+                  reports available yet.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+    <hr style="border-color: var(--border-primary); margin-bottom: 32px;" />
+    <div id="hiring-drive-setup-container"></div>
+
         </div>
 
 
@@ -781,17 +788,7 @@
           <div id="ai-hint-text" class="text-muted text-sm mt-2 hidden"></div>
         </div>
 
-        <!-- Floating Webcam PiP (Bottom Right) -->
-        <div id="webcam-container" class="webcam-pip"
-          style="position: fixed; bottom: 30px; right: 30px; width: 280px; height: 180px; z-index: 9999; border-radius: var(--radius-lg); overflow: hidden; border: 2px solid var(--primary-500); box-shadow: 0 10px 30px rgba(0,0,0,0.6); background: #000; display: none;">
-          <div id="webcam-video-container" style="width:100%;height:100%;position:relative;"></div>
-          <div id="webcam-status" class="webcam-status ok"
-            style="position: absolute; top: 10px; left: 10px; font-size: 10px; padding: 4px 8px;"><span
-              class="webcam-status-dot"></span>Proctoring Active</div>
-          <div id="face-tracking-overlay" class="face-tracking-overlay"></div>
-          <div id="eye-indicator" class="eye-indicator tracking"
-            style="position: absolute; bottom: 10px; right: 10px; font-size: 10px;">Tracking</div>
-        </div>
+
 
         <!-- Code Editor Panel -->
         <div id="code-editor-container" class="hidden"
@@ -867,14 +864,16 @@
     </div>
   </div>
 
+  <!-- Global Floating Webcam PiP -->
   <div id="webcam-container" class="hidden"
-    style="position:fixed; bottom:28px; right:28px; width:300px; aspect-ratio: 16/9; border-radius:var(--radius-lg); overflow:hidden; border:2px solid var(--primary-500); box-shadow:0 8px 32px rgba(0,0,0,0.6); background:#000; z-index:9000;">
-    <div class="pip-label"
-      style="position:absolute; top:8px; left:8px; font-size:10px; background:rgba(0,0,0,0.7); color:#10b981; padding:4px 8px; border-radius:4px; display:flex; align-items:center; gap:6px; z-index:1; font-weight:600;">
-      <div style="width:6px; height:6px; background:#10b981; border-radius:50%; box-shadow:0 0 4px #10b981;"></div>
-      Face Detected
-    </div>
-    <div id="webcam-video-container" style="width:100%; height:100%;"></div>
+    style="position:fixed; bottom:28px; right:28px; width:300px; aspect-ratio: 16/9; border-radius:var(--radius-lg); overflow:hidden; border:2px solid var(--primary-500); box-shadow:0 8px 32px rgba(0,0,0,0.6); background:#000; z-index:9000; display:none;">
+    <div id="webcam-video-container" style="width:100%;height:100%;position:relative;"></div>
+    <div id="webcam-status" class="webcam-status ok"
+      style="position: absolute; top: 10px; left: 10px; font-size: 10px; padding: 4px 8px;"><span
+        class="webcam-status-dot"></span>Proctoring Active</div>
+    <div id="face-tracking-overlay" class="face-tracking-overlay"></div>
+    <div id="eye-indicator" class="eye-indicator tracking"
+      style="position: absolute; bottom: 10px; right: 10px; font-size: 10px;">Tracking</div>
   </div>
 
   </div>
@@ -1470,7 +1469,7 @@
   <script src="js/ui-components.js?v=3.6"></script>
   <script src="js/interview-engine.js?v=3.6"></script>
   <script src="js/setup-config.js?v=3.6"></script>
-  <script src="js/app.js?v=3.6"></script>
+  <script src="js/app.js?v=3.7"></script>
 
   <script>
     // ═══════════════════════════════════════════════════════════
